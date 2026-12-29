@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UP组广告优化看板 · 暖白商务研报版</title>
+  <!-- SheetJS 用于浏览器本地解析 Excel/CSV，ECharts 用于大盘可视化图表 -->
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
   <style>
@@ -79,6 +80,19 @@
 
     /* 主内容区 */
     .main { flex: 1; min-width: 0; padding: 20px 24px 48px; display: flex; flex-direction: column; gap: 14px; }
+    /* 顶部两栏（标题栏 + 快捷筛选栏）全局一起置顶 */
+    .sticky-header-wrap {
+      position: sticky;
+      top: 0;
+      z-index: 15;
+      background: var(--bg);
+      padding: 14px 0 10px;
+      margin: -20px 0 2px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-bottom: 1px solid rgba(230, 225, 214, 0.7);
+    }
     .topbar {
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
       background: var(--surface); border: 1px solid var(--border);
@@ -149,6 +163,83 @@
     tr.group-yellow td { background: #fff9dc; }
     tr.group-white td { background: #ffffff; }
 
+    /* 消耗占比进度条 */
+    .ratio-cell {
+      min-width: 118px;
+      background: #f0fdfa !important;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .ratio-bar-wrap {
+      width: 100%; height: 5px; background: #ccfbf1; border-radius: 999px; margin-top: 3px; overflow: hidden;
+    }
+    .ratio-bar-fill {
+      height: 100%; background: var(--accent); border-radius: 999px;
+    }
+
+    /* 折叠面板样式（最全优化策略） */
+    .collapse-panel {
+      background: var(--surface);
+      border: 1px solid var(--accent-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .collapse-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 13px 16px;
+      background: linear-gradient(90deg, #f0fdfa 0%, #faf9f6 100%);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+    .collapse-header.is-collapsed {
+      border-bottom: none;
+    }
+    .collapse-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .collapse-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .collapse-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .collapse-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--accent-border);
+      background: #ffffff;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .collapse-toggle-btn:hover {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .collapse-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: var(--surface-2);
+    }
+
     /* KPI 卡片 */
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
     .kpi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow); }
@@ -193,7 +284,7 @@
 
     .dim-ctrl {
       background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px;
-      padding: 11px 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px;
+      padding: 11px 12px; margin-bottom: 4px; display: flex; flex-direction: column; gap: 10px;
     }
     .dim-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .dim-row-label { font-size: 12px; font-weight: 700; color: var(--muted); margin-right: 4px; }
@@ -221,7 +312,7 @@
     }
     table.pivot-table th {
       background: #f5f2ea; color: #44403c; font-weight: 700;
-      padding: 8px 10px; border: 1px solid var(--border); text-align: center; position: sticky; top: 0; z-index: 2;
+      padding: 8px 10px; border: 1px solid var(--border); text-align: center; position: static;
     }
     table.pivot-table td { padding: 7px 10px; border: 1px solid #ece7dc; text-align: center; }
     table.pivot-table tr.row-total td { background: var(--total-bg) !important; font-weight: 800; color: var(--text); }
@@ -252,6 +343,7 @@
 </head>
 <body>
 
+  <!-- 左侧深炭黑导航栏 -->
   <aside class="sidebar">
     <div class="brand">
       <h1>UP组广告优化看板</h1>
@@ -260,11 +352,11 @@
 
     <div class="nav-group-label">核心分析板块</div>
     <nav class="nav-list" id="navList">
-      <div class="nav-item active" data-tab="overview">📊 大盘总览与图表</div>
+      <div class="nav-item" data-tab="overview">📊 大盘总览与图表</div>
       <div class="nav-item" data-tab="pivot">🧩 自定义自由透视表</div>
       <div class="nav-item" data-tab="split">🔀 投放与语种拆分</div>
       <div class="nav-item" data-tab="bidding">⚡ 优化方式 &amp; 出价深度拆分</div>
-      <div class="nav-item" data-tab="drama">🎬 单剧目深度透视</div>
+      <div class="nav-item active" data-tab="drama">🎬 单剧目深度透视</div>
       <div class="nav-item" data-tab="material">🎞️ 素材分析与复制</div>
       <div class="nav-item" data-tab="mattype">🏷️ 素材类型成效分析</div>
     </nav>
@@ -284,42 +376,46 @@
     </div>
   </aside>
 
+  <!-- 右侧主内容区 -->
   <main class="main">
-    <header class="topbar">
-      <div>
-        <h2 id="pageTitle">大盘总览与可视化分析</h2>
-        <div class="meta" id="dataMeta">当前使用仿真测试数据（可点击右侧上传你的 .xlsx / .xls / .csv 底表）</div>
-      </div>
-      <div class="topbar-actions">
-        <div class="pill-switch" id="timeSwitch">
-          <button class="active" data-mode="latest">当日数据</button>
-          <button data-mode="all">全量汇总</button>
+    <!-- 顶部置顶双栏：标题栏 + 快捷视角栏 -->
+    <div class="sticky-header-wrap">
+      <header class="topbar">
+        <div>
+          <h2 id="pageTitle">单剧目深度透视</h2>
+          <div class="meta" id="dataMeta">当前使用仿真测试数据（可点击右侧上传你的 .xlsx / .xls / .csv 底表）</div>
         </div>
-        <label class="upload-btn">
-          <span>📂 上传 Excel / CSV</span>
-          <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
-        </label>
-      </div>
-    </header>
+        <div class="topbar-actions">
+          <div class="pill-switch" id="timeSwitch">
+            <button class="active" data-mode="latest">当日数据</button>
+            <button data-mode="all">全量汇总</button>
+          </div>
+          <label class="upload-btn">
+            <span>📂 上传 Excel / CSV</span>
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" />
+          </label>
+        </div>
+      </header>
 
-    <div class="quick-bar" id="quickBar">
-      <span class="q-label">语种:</span>
-      <button class="q-btn active" data-qgroup="lang" data-val="" onclick="setQuick('lang','',this)">全部</button>
-      <button class="q-btn" data-qgroup="lang" data-val="韩语" onclick="setQuick('lang','韩语',this)">韩语</button>
-      <button class="q-btn" data-qgroup="lang" data-val="繁体中文" onclick="setQuick('lang','繁体中文',this)">繁体中文</button>
-      <div class="q-sep"></div>
-      <span class="q-label">渠道:</span>
-      <button class="q-btn active" data-qgroup="plat" data-val="" onclick="setQuick('plat','',this)">全部</button>
-      <button class="q-btn" data-qgroup="plat" data-val="FB" onclick="setQuick('plat','FB',this)">FB</button>
-      <button class="q-btn" data-qgroup="plat" data-val="TT" onclick="setQuick('plat','TT',this)">TT</button>
-      <div class="q-sep"></div>
-      <span class="q-label">优化师:</span>
-      <span id="quickOptBtns" style="display:inline-flex;gap:5px;flex-wrap:wrap;"></span>
-      <div class="q-sep"></div>
-      <span class="q-label">达标:</span>
-      <button class="q-btn active" data-qgroup="rate" data-val="all" onclick="setQuick('rate','all',this)">全部数据</button>
-      <button class="q-btn bad" data-qgroup="rate" data-val="bad" onclick="setQuick('rate','bad',this)">亏损低效(&lt;70%)</button>
-      <button class="q-btn good" data-qgroup="rate" data-val="good" onclick="setQuick('rate','good',this)">高潜达标(&ge;85%)</button>
+      <div class="quick-bar" id="quickBar">
+        <span class="q-label">语种:</span>
+        <button class="q-btn active" data-qgroup="lang" data-val="" onclick="setQuick('lang','',this)">全部</button>
+        <button class="q-btn" data-qgroup="lang" data-val="韩语" onclick="setQuick('lang','韩语',this)">韩语</button>
+        <button class="q-btn" data-qgroup="lang" data-val="繁体中文" onclick="setQuick('lang','繁体中文',this)">繁体中文</button>
+        <div class="q-sep"></div>
+        <span class="q-label">渠道:</span>
+        <button class="q-btn active" data-qgroup="plat" data-val="" onclick="setQuick('plat','',this)">全部</button>
+        <button class="q-btn" data-qgroup="plat" data-val="FB" onclick="setQuick('plat','FB',this)">FB</button>
+        <button class="q-btn" data-qgroup="plat" data-val="TT" onclick="setQuick('plat','TT',this)">TT</button>
+        <div class="q-sep"></div>
+        <span class="q-label">优化师:</span>
+        <span id="quickOptBtns" style="display:inline-flex;gap:5px;flex-wrap:wrap;"></span>
+        <div class="q-sep"></div>
+        <span class="q-label">达标:</span>
+        <button class="q-btn active" data-qgroup="rate" data-val="all" onclick="setQuick('rate','all',this)">全部数据</button>
+        <button class="q-btn bad" data-qgroup="rate" data-val="bad" onclick="setQuick('rate','bad',this)">亏损低效(&lt;70%)</button>
+        <button class="q-btn good" data-qgroup="rate" data-val="good" onclick="setQuick('rate','good',this)">高潜达标(&ge;85%)</button>
+      </div>
     </div>
 
     <div id="viewRoot"></div>
@@ -328,6 +424,7 @@
   <div class="toast" id="toast">已复制</div>
 
   <script>
+    // Excel 表头别名映射（自动兼容空格、大小写、全角/半角括号）
     const FIELD_ALIASES = {
       date: ['日期', 'date', '投放日期'],
       platform: ['投放平台', '平台', 'platform', 'channel'],
@@ -358,6 +455,7 @@
       clicks: ['点击量（链接）', '点击量(链接)', '点击量（链接', '点击量']
     };
 
+    // 全量透视维度列表
     const ALL_DIMS = [
       { key: 'lang', label: '语种' },
       { key: 'platform', label: '投放平台' },
@@ -376,7 +474,21 @@
       { key: 'date', label: '日期' }
     ];
 
-    const normKey = s => String(s || '').trim().toLowerCase().replace(/[\s ]+/g, '').replace(/（/g, '(').replace(/）/g, ')');
+    // 最全优化策略专属：app直投 仅保留 3 个维度（去掉 Pixel名称），w2a 保留 4 个维度
+    const BEST_APP_DIMS = [
+      { key: 'osAd', label: '操作系统(广告)' },
+      { key: 'optMethod', label: '优化方式' },
+      { key: 'bid', label: '手动出价' }
+    ];
+    const BEST_W2A_DIMS = [
+      { key: 'osAd', label: '操作系统(广告)' },
+      { key: 'pixel', label: 'Pixel名称' },
+      { key: 'optMethod', label: '优化方式' },
+      { key: 'bid', label: '手动出价' }
+    ];
+
+    // 字段与数值清洗工具函数
+    const normKey = s => String(s || '').trim().toLowerCase().replace(/[\s　]+/g, '').replace(/（/g, '(').replace(/）/g, ')');
     const cleanNum = v => {
       if (v === null || v === undefined || v === '') return 0;
       if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
@@ -389,6 +501,7 @@
       return s.includes('%') ? n / 100.0 : (Math.abs(n) > 2.0 ? n / 100.0 : n);
     };
     const fmt$ = v => Number.isFinite(v) ? '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '$0.00';
+    // 准确显示百分比（完整支持 >200% 达标率，避免误除 100）
     const fmtP = v => Number.isFinite(v) ? (v * 100.0).toFixed(2) + '%' : '0.00%';
     const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     const parseDate = v => {
@@ -399,7 +512,16 @@
     };
     const normLang = s => /韩|ko|kr/i.test(s) ? '韩语' : (/繁|zh-tw|cht|tc/i.test(s) ? '繁体中文' : (/日|ja|jp/i.test(s) ? '日语' : (/泰|th/i.test(s) ? '泰语' : (/印尼|id/i.test(s) ? '印尼语' : (/越|vi/i.test(s) ? '越南语' : (String(s || '').trim() || '未知语种'))))));
     const normPlat = s => /fb|meta|face/i.test(s) ? 'FB' : (/tt|tiktok/i.test(s) ? 'TT' : (String(s || '').trim().toUpperCase() || '其他'));
+    // 统一规范操作系统名称为 ios / mix / 安卓（同步作用于广告与用户维度）
+    const normOs = s => {
+      const t = String(s ?? '').trim();
+      if (!t || t === '-' || /mix|all|不限|混合|未知/i.test(t)) return 'mix';
+      if (/ios|iphone|ipad|苹果/i.test(t)) return 'ios';
+      if (/android|安卓|aos|adr/i.test(t)) return '安卓';
+      return t.toLowerCase();
+    };
 
+    // 17 条素材分类规则
     const LANG_PREFIX_MAP = { '日语': 'JA', '泰语': 'TH', '印尼语': 'ID', '韩语': 'KO', '繁体中文': 'ZH', '越南语': 'VI' };
     function classifyMaterial(materialName, lang) {
       const m = String(materialName || '').trim();
@@ -443,25 +565,31 @@
       return ({ '素材复刻': 'cat-fuke', 'AI迭代': 'cat-ai', '素材迭代': 'cat-diedai', '素材裂变': 'cat-liebian', '素材修改': 'cat-xiugai' })[p] || 'cat-yuan';
     }
 
+    // 全局状态（默认打开「单剧目深度透视」）
     let rawData = [], filteredData = [];
     let firstSpendDateByMaterial = new Map();
-    let currentTab = 'overview', timeMode = 'latest';
+    let currentTab = 'drama', timeMode = 'latest';
     let qState = { lang: '', plat: '', opt: '', rate: 'all' };
     let activeDrama5 = null, activeDrama6 = null;
     let chartInstances = [];
     let selectedMatSet = new Set();
+    let bestStrategyExpanded = true; // 最全优化策略折叠/展开状态（默认展开）
 
-    let d5MatFlt = { minCost: '', maxCost: '', minRate: '', maxRate: '', winMode: 'today' };
+    // 单剧目素材筛选状态（默认展示达标率 > 85%）
+    let d5MatFlt = { minCost: '', maxCost: '', minRate: '', maxRate: '', winMode: 'today', payersGt: '', ratePreset: '85' };
     let matPlat = 'ALL', matScope = 'qualified';
-    let advMatFlt = { dStart: '', dEnd: '', cStart: '', cEnd: '', includeUnknownCreate: true, dramaKw: '', matType: '', minCost: '', maxCost: '', minRate: '', maxRate: '' };
+    let advMatFlt = { dStart: '', dEnd: '', cStart: '', cEnd: '', includeUnknownCreate: true, dramaKw: '', matType: '', minCost: '', maxCost: '', minRate: '', maxRate: '', quickDays: null };
     let mtFlt = { dStart: '', dEnd: '', lang: '', plat: '', dramaSearch: '', dramaExact: '', primary: '', secKw: '' };
 
     const dimConfigs = {
       pivot: ['lang', 'platform', 'objective', 'optMethod'],
       split: ['lang', 'copyright', 'comicType', 'platform', 'objective'],
-      bidding: ['lang', 'platform', 'objective', 'optMethod', 'bid']
+      bidding: ['lang', 'platform', 'objective', 'optMethod', 'bid'],
+      bestApp: ['osAd', 'optMethod', 'bid'],
+      bestW2a: ['osAd', 'pixel', 'optMethod', 'bid']
     };
 
+    // 计算每条素材全历史首次产生消耗的日期，用于「测新」黄底标记
     function computeFirstSpendDates(rows) {
       const m = new Map();
       for (const r of rows) {
@@ -472,6 +600,7 @@
       firstSpendDateByMaterial = m;
     }
 
+    // 核心指标聚合函数
     function agg(rows, baseCost = null) {
       let cost = 0, targetRev = 0, d0Rev = 0, installs = 0, payers = 0, newReg = 0, newPay = 0, imp = 0, clk = 0;
       for (const r of rows) {
@@ -509,6 +638,7 @@
     }
     function rateCls(r) { return r >= 0.85 ? 'val-good' : (r < 0.70 ? 'val-bad' : 'val-warn'); }
 
+    // 递归构建多维透视树
     function buildTree(rows, dimKeys, depth = 0) {
       if (depth >= dimKeys.length) return [];
       const k = dimKeys[depth], map = new Map();
@@ -524,7 +654,6 @@
     }
     function leafCount(n) { return (!n.children || !n.children.length) ? 1 : n.children.reduce((s, c) => s + leafCount(c), 0); }
 
-    // 辅助：收集满足 qState.rate 条件的叶子节点（用于仅展示标绿/标红行，不影响总计行）
     function flattenLeaves(nodes, dimKeys, depth = 0, path = []) {
       const out = [];
       for (const n of nodes) {
@@ -538,11 +667,110 @@
       return out;
     }
 
+    /**
+     * 裁剪出仅包含符合条件（d0Rate >= 0.80 && cost > 50）叶子节点的透视树，
+     * 以便准确计算 rowspan 跨行合并而不破坏数据透视结构
+     */
+    function pruneTree(nodes) {
+      const out = [];
+      for (const n of nodes) {
+        if (!n.children || !n.children.length) {
+          const m = agg(n.rows);
+          if (m.d0Rate >= 0.80 && m.cost > 50) {
+            out.push({ val: n.val, rows: n.rows, cost: m.cost, m, children: [] });
+          }
+        } else {
+          const prunedChildren = pruneTree(n.children);
+          if (prunedChildren.length) {
+            const qualRows = prunedChildren.flatMap(c => c.rows);
+            out.push({ val: n.val, rows: qualRows, cost: agg(qualRows).cost, children: prunedChildren });
+          }
+        }
+      }
+      out.sort((a, b) => b.cost - a.cost);
+      return out;
+    }
+
+    /**
+     * 🏆 最全优化策略专属表格
+     * - 仅过滤展示 D0 达标率 >= 80% 且 花费 > 50 的策略行（不改动底层数据）
+     * - 使用 rowspan 跨行合并数据透视汇总格式
+     * - 移除新注册用户占比 / 付费用户新注册用户占比两列
+     * - 最右侧「消耗占比 (%)」分母严格使用整部剧总消耗 dramaTotalCost
+     */
+    function renderBestStrategyTable({ title, sub = '', dimKeys, rows, dramaTotalCost, totalTitle = '达标策略合计', totalBadgeCls = '' }) {
+      const id = 'bs_' + Math.random().toString(36).slice(2, 9);
+      if (!dimKeys.length) return `<div class="card"><div class="card-head"><div class="card-title">${title}</div></div><div style="text-align:center;padding:18px;color:var(--muted);">请在上方至少勾选 1 个透视维度</div></div>`;
+      if (!rows.length) return `<div class="card"><div class="card-head"><div class="card-title">${title}</div></div><div style="text-align:center;padding:18px;color:var(--muted);">当前推广目标下暂无数据</div></div>`;
+
+      const dimLabels = dimKeys.map(k => (ALL_DIMS.find(d => d.key === k)?.label || k));
+      const fullTree = buildTree(rows, dimKeys, 0);
+      const pruned = pruneTree(fullTree);
+      const qualLeaves = flattenLeaves(pruned, dimKeys);
+      const qualAllRows = pruned.flatMap(x => x.rows);
+      const qualTotal = agg(qualAllRows);
+      const qualTotalShare = dramaTotalCost > 0 ? qualTotal.cost / dramaTotalCost : 0;
+      const totalCellHtml = totalBadgeCls ? `<span class="${totalBadgeCls}">${totalTitle}</span>` : totalTitle;
+
+      let html = `<div class="card">
+        <div class="card-head">
+          <div><div class="card-title">${title}</div>${sub ? `<div class="card-sub">${sub}</div>` : ''}</div>
+          <button class="btn-outline" onclick="copyTable('${id}')">📋 复制表格 (Excel/飞书)</button>
+        </div>
+        <div class="table-wrap"><table class="pivot-table" id="${id}"><thead><tr>`;
+      for (const l of dimLabels) html += `<th>${l}</th>`;
+      html += `<th>花费 ($)</th><th>达标率 (%)</th><th>D0 ROAS (%)</th><th>CPI ($)</th><th>首日付费率 (%)</th><th>CPP ($)</th><th style="background:#ccfbf1;color:#0f766e;">消耗占比 (%)</th></tr></thead><tbody>`;
+
+      if (!qualLeaves.length) {
+        html += `<tr><td colspan="${dimKeys.length + 7}" style="padding:18px;color:var(--muted);">当前条件下暂无 D0 达标率 ≥ 80% 且花费 &gt; $50 的达标优化策略</td></tr>`;
+      } else {
+        html += `<tr class="row-total"><td colspan="${dimKeys.length}">${totalCellHtml}（共 ${qualLeaves.length} 条达标方向）</td>
+          <td>${fmt$(qualTotal.cost)}</td>
+          <td class="${rateCls(qualTotal.d0Rate)}">${fmtP(qualTotal.d0Rate)}</td>
+          <td>${fmtP(qualTotal.d0Roas)}</td>
+          <td>${fmt$(qualTotal.cpi)}</td>
+          <td>${fmtP(qualTotal.payRate)}</td>
+          <td>${fmt$(qualTotal.cpp)}</td>
+          <td class="ratio-cell">${fmtP(qualTotalShare)}</td></tr>`;
+
+        function walkPruned(nodes, prefix = []) {
+          for (const n of nodes) {
+            const span = leafCount(n);
+            const cell = `<td rowspan="${span}" class="dim-cell">${esc(n.val)}</td>`;
+            if (!n.children || !n.children.length) {
+              const m = n.m || agg(n.rows);
+              const share = dramaTotalCost > 0 ? m.cost / dramaTotalCost : 0;
+              const sharePct = (share * 100).toFixed(2);
+              html += `<tr>${prefix.join('')}${cell}
+                <td>${fmt$(m.cost)}</td>
+                <td class="${rateCls(m.d0Rate)}">${fmtP(m.d0Rate)}</td>
+                <td>${fmtP(m.d0Roas)}</td>
+                <td>${fmt$(m.cpi)}</td>
+                <td>${fmtP(m.payRate)}</td>
+                <td>${fmt$(m.cpp)}</td>
+                <td class="ratio-cell">
+                  <div>${sharePct}%</div>
+                  <div class="ratio-bar-wrap"><div class="ratio-bar-fill" style="width:${Math.min(100, share * 100).toFixed(1)}%"></div></div>
+                </td></tr>`;
+              prefix = [];
+            } else {
+              walkPruned(n.children, [...prefix, cell]);
+              prefix = [];
+            }
+          }
+        }
+        walkPruned(pruned, []);
+      }
+
+      html += `</tbody></table></div></div>`;
+      return html;
+    }
+
+    // 通用跨行合并透视表（选中高潜达标/亏损低效时仅在展示层过滤叶子行，绝不改动上方总计行）
     function renderMergedPivotTable({ title, sub = '', dimKeys, rows, totalTitle = '大盘总计 / 汇总', totalBadgeCls = '', showShare = true }) {
       const id = 't_' + Math.random().toString(36).slice(2, 9);
       if (!rows.length) return `<div class="card"><div class="card-head"><div class="card-title">${title}</div></div><div style="text-align:center;padding:22px;color:var(--muted);">当前筛选下暂无数据</div></div>`;
       const dimLabels = dimKeys.map(k => (ALL_DIMS.find(d => d.key === k)?.label || k));
-      // 总计行永远基于完整 rows 计算，绝不受 qState.rate 影响
       const total = agg(rows);
       const totalCellHtml = totalBadgeCls ? `<span class="${totalBadgeCls}">${totalTitle}</span>` : totalTitle;
 
@@ -563,7 +791,6 @@
 
       const tree = buildTree(rows, dimKeys, 0);
 
-      // 若选中「高潜达标(≥85%)」或「亏损低效(<70%)」，仅展示符合条件的叶子行，避免跨行合并错位
       if (qState.rate === 'good' || qState.rate === 'bad') {
         const leaves = flattenLeaves(tree, dimKeys).filter(lf => {
           const r = agg(lf.rows, total.cost).d0Rate;
@@ -604,10 +831,10 @@
       return html;
     }
 
-    function renderDimController(cfgKey) {
+    function renderDimController(cfgKey, allowedDims = ALL_DIMS) {
       const selected = dimConfigs[cfgKey];
       const orderHtml = selected.map((k, idx) => {
-        const label = ALL_DIMS.find(d => d.key === k)?.label || k;
+        const label = allowedDims.find(d => d.key === k)?.label || (ALL_DIMS.find(d => d.key === k)?.label || k);
         return `<span class="order-chip">
           <button class="order-btn" ${idx === 0 ? 'disabled' : ''} onclick="moveDim('${cfgKey}', ${idx}, -1)">◀</button>
           <span>${idx + 1}. ${label}</span>
@@ -615,12 +842,13 @@
         </span>`;
       }).join('');
       return `<div class="dim-ctrl">
-        <div class="dim-row"><span class="dim-row-label">自由勾选透视维度：</span>${ALL_DIMS.map(d => `<span class="dim-chip ${selected.includes(d.key) ? 'selected' : ''}" onclick="toggleDim('${cfgKey}','${d.key}')">${d.label}</span>`).join('')}</div>
+        <div class="dim-row"><span class="dim-row-label">自由勾选透视维度：</span>${allowedDims.map(d => `<span class="dim-chip ${selected.includes(d.key) ? 'selected' : ''}" onclick="toggleDim('${cfgKey}','${d.key}')">${d.label}</span>`).join('')}</div>
         <div class="dim-row"><span class="dim-row-label">列顺序调整：</span>${orderHtml || '<span style="font-size:12px;color:var(--muted);">请至少勾选 1 个维度</span>'}</div>
       </div>`;
     }
     function toggleDim(c, k) { const a = dimConfigs[c]; dimConfigs[c] = a.includes(k) ? a.filter(x => x !== k) : [...a, k]; renderView(); }
     function moveDim(c, i, d) { const a = dimConfigs[c], t = i + d; if (t < 0 || t >= a.length) return; [a[i], a[t]] = [a[t], a[i]]; renderView(); }
+    function toggleBestStrategy() { bestStrategyExpanded = !bestStrategyExpanded; renderView(); }
 
     function disposeCharts() { chartInstances.forEach(c => c.dispose()); chartInstances = []; }
 
@@ -724,7 +952,12 @@
         + renderMergedPivotTable({ title: '💻 不同操作系统数据维度情况 (全量)', dimKeys: ['lang', 'platform', 'pixel', 'osAd', 'osUser', 'objective', 'optMethod', 'bid'], rows });
     }
 
-    function renderMaterialTable({ title, rows, targetDate = '' }) {
+    /**
+     * 通用素材清单表
+     * - 严格按展示行分组维度（语种|平台|剧目名称|剧目ID|素材名称）聚合后再应用 rowFilter（花费/付费数/达标率）
+     * - 已勾选数与复制数均按当前表格内实际勾选的去重素材名统计，确保 100% 一致
+     */
+    function renderMaterialTable({ title, rows, targetDate = '', rowFilter = null }) {
       const tid = 'mt_' + Math.random().toString(36).slice(2, 9);
       if (!rows.length) return `<div class="card"><div class="card-head"><div class="card-title">${title}</div></div><div style="text-align:center;padding:20px;color:var(--muted);">当前筛选下暂无素材</div></div>`;
 
@@ -742,19 +975,23 @@
       }
       list.sort((a, b) => b.cost - a.cost);
 
-      // 仅筛选展示的标绿（≥85%）/ 标红（<70%）行，不改变大盘和剧目数据
+      // 按当前表格实际展示行指标精确过滤
+      if (typeof rowFilter === 'function') {
+        list = list.filter(rowFilter);
+      }
       if (qState.rate === 'good') list = list.filter(x => x.d0Rate >= 0.85);
       if (qState.rate === 'bad') list = list.filter(x => x.d0Rate < 0.70);
 
       const uniqueNames = [...new Set(list.map(x => x.material))];
+      const initialCheckedCount = new Set(list.filter(x => selectedMatSet.has(x.material)).map(x => x.material)).size;
       const colCopyId = 'col_' + tid;
       window[colCopyId] = uniqueNames.join('\n');
 
       return `<div class="card">
         <div class="card-head">
-          <div class="card-title">${title}（共 ${uniqueNames.length} 条 · 已勾选 <span id="selCount_${tid}" style="color:var(--accent);">${selectedMatSet.size}</span> 条）</div>
+          <div class="card-title">${title}（共 ${list.length} 行 · 已勾选去重 <span id="selCount_${tid}" style="color:var(--accent);">${initialCheckedCount}</span> 条）</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn-accent" onclick="copySelectedMaterials()">📋 复制已勾选素材</button>
+            <button class="btn-accent" onclick="copySelectedMaterials('${tid}')">📋 复制已勾选素材</button>
             <button class="btn-outline" onclick="copyRaw(window['${colCopyId}'], '已复制整列 ${uniqueNames.length} 条素材名称！')">复制整列素材名</button>
             <button class="btn-outline" onclick="copyTable('${tid}')">复制整表</button>
           </div>
@@ -768,7 +1005,7 @@
           ${list.length ? list.map(x => {
             const checked = selectedMatSet.has(x.material) ? 'checked' : '';
             return `<tr class="${x.isNewTest ? 'row-new-mat' : ''}">
-              <td><input type="checkbox" class="mat-cb" data-mat="${esc(x.material)}" ${checked} onchange="toggleMatCheck(this)" /></td>
+              <td><input type="checkbox" class="mat-cb" data-mat="${esc(x.material)}" ${checked} onchange="toggleMatCheck(this, '${tid}')" /></td>
               <td>${esc(x.lang)}</td><td>${esc(x.platform)}</td><td>${esc(x.name)}</td><td>${esc(x.shortId)}</td>
               <td><span class="cat-tag ${catBadgeCls(x.primary)}">${esc(x.primary)}</span></td>
               <td style="text-align:left;font-weight:600;color:#0f766e;">${x.isNewTest ? '<span class="badge-new">测新</span>' : ''}${esc(x.material)}</td>
@@ -776,22 +1013,36 @@
               <td>${Math.round(x.payers)}</td><td>${fmtP(x.d0Roas)}</td><td>${fmt$(x.cpi)}</td>
               <td>${fmtP(x.payRate)}</td><td>${Math.round(x.installs)}</td><td>${fmtP(x.newRegShare)}</td><td>${fmtP(x.newPayRegShare)}</td>
             </tr>`;
-          }).join('') : `<tr><td colspan="16" style="padding:18px;color:var(--muted);">当前条件下暂无符合该达标率区间的素材行</td></tr>`}
+          }).join('') : `<tr><td colspan="16" style="padding:18px;color:var(--muted);">当前条件下暂无符合条件的素材行</td></tr>`}
           </tbody></table></div></div>`;
     }
 
-    function toggleMatCheck(cb) { if (cb.checked) selectedMatSet.add(cb.dataset.mat); else selectedMatSet.delete(cb.dataset.mat); updateSelCounts(); }
+    function toggleMatCheck(cb, tid) {
+      if (cb.checked) selectedMatSet.add(cb.dataset.mat);
+      else selectedMatSet.delete(cb.dataset.mat);
+      updateSelCounts(tid);
+    }
     function toggleSelectAll(master, tid) {
       document.querySelectorAll(`#${tid} .mat-cb`).forEach(cb => {
         cb.checked = master.checked;
-        if (master.checked) selectedMatSet.add(cb.dataset.mat); else selectedMatSet.delete(cb.dataset.mat);
+        if (master.checked) selectedMatSet.add(cb.dataset.mat);
+        else selectedMatSet.delete(cb.dataset.mat);
       });
-      updateSelCounts();
+      updateSelCounts(tid);
     }
-    function updateSelCounts() { document.querySelectorAll('[id^="selCount_"]').forEach(el => el.textContent = selectedMatSet.size); }
-    function copySelectedMaterials() {
-      if (!selectedMatSet.size) return showToast('请先勾选至少一条素材');
-      copyRaw(Array.from(selectedMatSet).join('\n'), `已复制 ${selectedMatSet.size} 条已勾选素材名称！`);
+    function updateSelCounts(tid) {
+      if (tid) {
+        const checkedBoxes = Array.from(document.querySelectorAll(`#${tid} .mat-cb:checked`));
+        const uniqueChecked = new Set(checkedBoxes.map(cb => cb.dataset.mat)).size;
+        const el = document.getElementById(`selCount_${tid}`);
+        if (el) el.textContent = uniqueChecked;
+      }
+    }
+    function copySelectedMaterials(tid) {
+      const checkedBoxes = Array.from(document.querySelectorAll(`#${tid} .mat-cb:checked`));
+      const names = [...new Set(checkedBoxes.map(cb => cb.dataset.mat))];
+      if (!names.length) return showToast('请先在当前表格勾选至少一条素材');
+      copyRaw(names.join('\n'), `已复制 ${names.length} 条已勾选素材名称！`);
     }
 
     function getDramas(rows) {
@@ -804,6 +1055,7 @@
       return Array.from(m.values()).sort((a, b) => b.cost - a.cost);
     }
 
+    // 5. 单剧目深度透视
     function renderDrama() {
       const scoped = scopedRows(filteredData);
       const latest = getLatestDate(filteredData);
@@ -812,9 +1064,12 @@
       if (!activeDrama5 || !dramas.some(d => d.id === activeDrama5)) activeDrama5 = dramas[0].id;
       const cur = dramas.find(d => d.id === activeDrama5);
 
+      // 整部剧总消耗（app + w2a 合计，与顶部 KPI 卡片一致）
+      const dramaTotalCost = agg(cur.rows).cost;
       const appRows = cur.rows.filter(r => r.objective === 'app');
       const w2aRows = cur.rows.filter(r => r.objective === 'w2a');
 
+      // 素材时间窗口筛选（当天 / 2天 / 全量）
       let winBaseRows = filteredData.filter(r => r.shortId === cur.id && r.material && r.material !== '-' && r.material !== '汇总');
       if (d5MatFlt.winMode === 'today' && latest) {
         winBaseRows = winBaseRows.filter(r => r.date === latest);
@@ -825,23 +1080,24 @@
         winBaseRows = winBaseRows.filter(r => r.date >= prevDate && r.date <= latest);
       }
 
-      const mMap = new Map();
-      for (const r of winBaseRows) { if (!mMap.has(r.material)) mMap.set(r.material, []); mMap.get(r.material).push(r); }
-      const matRowsFiltered = [];
-      for (const list of mMap.values()) {
-        const a = agg(list);
-        if (d5MatFlt.minCost !== '' && a.cost < Number(d5MatFlt.minCost)) continue;
-        if (d5MatFlt.maxCost !== '' && a.cost > Number(d5MatFlt.maxCost)) continue;
-        if (d5MatFlt.minRate !== '' && a.d0Rate * 100 < Number(d5MatFlt.minRate)) continue;
-        if (d5MatFlt.maxRate !== '' && a.d0Rate * 100 > Number(d5MatFlt.maxRate)) continue;
-        matRowsFiltered.push(...list);
-      }
+      // 严格按表格每行实际展示的聚合指标进行过滤
+      const d5RowFilter = x => {
+        if (d5MatFlt.minCost !== '' && x.cost < Number(d5MatFlt.minCost)) return false;
+        if (d5MatFlt.maxCost !== '' && x.cost > Number(d5MatFlt.maxCost)) return false;
+        if (d5MatFlt.minRate !== '' && x.d0Rate * 100 < Number(d5MatFlt.minRate)) return false;
+        if (d5MatFlt.maxRate !== '' && x.d0Rate * 100 > Number(d5MatFlt.maxRate)) return false;
+        if (d5MatFlt.payersGt !== '' && Math.round(x.payers) <= Number(d5MatFlt.payersGt)) return false;
+        if (d5MatFlt.ratePreset === '70' && x.d0Rate <= 0.70) return false;
+        if (d5MatFlt.ratePreset === '80' && x.d0Rate <= 0.80) return false;
+        if (d5MatFlt.ratePreset === '85' && x.d0Rate <= 0.85) return false;
+        return true;
+      };
 
       const d5FilterHtml = `<div class="card" style="margin-bottom:10px;">
         <div class="card-head"><div class="card-title">🎞️ 素材指标筛选框（测新标色：当日有消耗且历史之前无消耗）</div></div>
         <div class="adv-filter-grid">
-          <div class="af-item"><label>花费 ($) 范围</label><div class="af-range"><input class="af-input" type="number" placeholder="最低" value="${d5MatFlt.minCost}" onchange="d5MatFlt.minCost=this.value" /><span>至</span><input class="af-input" type="number" placeholder="最高" value="${d5MatFlt.maxCost}" onchange="d5MatFlt.maxCost=this.value" /></div></div>
-          <div class="af-item"><label>D0 达标率 (%) 范围</label><div class="af-range"><input class="af-input" type="number" placeholder="如 80" value="${d5MatFlt.minRate}" onchange="d5MatFlt.minRate=this.value" /><span>至</span><input class="af-input" type="number" placeholder="最高" value="${d5MatFlt.maxRate}" onchange="d5MatFlt.maxRate=this.value" /></div></div>
+          <div class="af-item"><label>花费 ($) 范围</label><div class="af-range"><input class="af-input" type="number" placeholder="最低" value="${d5MatFlt.minCost}" oninput="d5MatFlt.minCost=this.value" /><span>至</span><input class="af-input" type="number" placeholder="最高" value="${d5MatFlt.maxCost}" oninput="d5MatFlt.maxCost=this.value" /></div></div>
+          <div class="af-item"><label>D0 达标率 (%) 范围</label><div class="af-range"><input class="af-input" type="number" placeholder="如 80" value="${d5MatFlt.minRate}" oninput="d5MatFlt.minRate=this.value" /><span>至</span><input class="af-input" type="number" placeholder="最高" value="${d5MatFlt.maxRate}" oninput="d5MatFlt.maxRate=this.value" /></div></div>
           <div class="af-item">
             <label>时间选取</label>
             <div style="display:flex;gap:6px;">
@@ -850,28 +1106,91 @@
               <button class="q-btn ${d5MatFlt.winMode==='all'?'active':''}" onclick="d5MatFlt.winMode='all';renderView();">全量</button>
             </div>
           </div>
+          <div class="af-item">
+            <label>付费数（按行首日付费人数）</label>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="q-btn ${d5MatFlt.payersGt===''?'active':''}" onclick="d5MatFlt.payersGt='';renderView();">全部</button>
+              <button class="q-btn ${d5MatFlt.payersGt==='1'?'active':''}" onclick="d5MatFlt.payersGt='1';renderView();">&gt; 1</button>
+              <button class="q-btn ${d5MatFlt.payersGt==='2'?'active':''}" onclick="d5MatFlt.payersGt='2';renderView();">&gt; 2</button>
+              <button class="q-btn ${d5MatFlt.payersGt==='3'?'active':''}" onclick="d5MatFlt.payersGt='3';renderView();">&gt; 3</button>
+            </div>
+          </div>
+          <div class="af-item">
+            <label>达标率（默认 &gt; 85%）</label>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="q-btn ${d5MatFlt.ratePreset==='all'?'active':''}" onclick="d5MatFlt.ratePreset='all';renderView();">全部数据</button>
+              <button class="q-btn ${d5MatFlt.ratePreset==='70'?'active':''}" onclick="d5MatFlt.ratePreset='70';renderView();">&gt; 70%</button>
+              <button class="q-btn ${d5MatFlt.ratePreset==='80'?'active':''}" onclick="d5MatFlt.ratePreset='80';renderView();">&gt; 80%</button>
+              <button class="q-btn good ${d5MatFlt.ratePreset==='85'?'active':''}" onclick="d5MatFlt.ratePreset='85';renderView();">&gt; 85%</button>
+            </div>
+          </div>
           <div class="af-item" style="justify-content:flex-end;flex-direction:row;align-items:flex-end;gap:6px;">
             <button class="btn-accent" onclick="renderView()">应用筛选</button>
-            <button class="btn-outline" onclick="d5MatFlt={minCost:'',maxCost:'',minRate:'',maxRate:'',winMode:'today'};renderView();">重置</button>
+            <button class="btn-outline" onclick="d5MatFlt={minCost:'',maxCost:'',minRate:'',maxRate:'',winMode:'today',payersGt:'',ratePreset:'85'};renderView();">重置</button>
           </div>
         </div>
       </div>`;
 
+      // 🏆 最全优化策略（可折叠，默认展开；app直投 / w2a 上下拆开各自独立维度勾选与跨行合并）
+      const bestStrategyHtml = `<div class="collapse-panel">
+        <div class="collapse-header ${bestStrategyExpanded ? '' : 'is-collapsed'}" onclick="toggleBestStrategy()">
+          <div class="collapse-title-wrap">
+            <span class="collapse-title">🏆 最全优化策略</span>
+            <span class="collapse-sub">仅过滤展示 D0 达标率 ≥ 80% 且花费 &gt; $50 方向 · 消耗占比分母 = 单剧总消耗 (${fmt$(dramaTotalCost)})</span>
+          </div>
+          <button class="collapse-toggle-btn" type="button">
+            <span>${bestStrategyExpanded ? '收起板块' : '展开板块'}</span>
+            <span>${bestStrategyExpanded ? '▲' : '▼'}</span>
+          </button>
+        </div>
+        ${bestStrategyExpanded ? `<div class="collapse-body">
+          ${renderDimController('bestApp', BEST_APP_DIMS)}
+          ${renderBestStrategyTable({
+            title: `[${cur.name}] <span class="badge-app">推广目标 (app直投)</span> 最全优化策略`,
+            sub: `过滤条件：D0 达标率 ≥ 80% 且花费 > $50；消耗占比 = 该行花费 / 单剧总消耗 (${fmt$(dramaTotalCost)})`,
+            dimKeys: dimConfigs.bestApp,
+            rows: appRows,
+            dramaTotalCost,
+            totalTitle: 'app直投达标合计',
+            totalBadgeCls: 'badge-app'
+          })}
+          ${renderDimController('bestW2a', BEST_W2A_DIMS)}
+          ${renderBestStrategyTable({
+            title: `[${cur.name}] <span class="badge-w2a">推广目标 (w2a)</span> 最全优化策略`,
+            sub: `过滤条件：D0 达标率 ≥ 80% 且花费 > $50；消耗占比 = 该行花费 / 单剧总消耗 (${fmt$(dramaTotalCost)})`,
+            dimKeys: dimConfigs.bestW2a,
+            rows: w2aRows,
+            dramaTotalCost,
+            totalTitle: 'w2a达标合计',
+            totalBadgeCls: 'badge-w2a'
+          })}
+        </div>` : ''}
+      </div>`;
+
       return `<div class="sub-pills">${dramas.slice(0, 18).map(d => `<button class="sub-pill ${d.id === cur.id ? 'active' : ''}" onclick="activeDrama5='${esc(d.id)}';renderView();">🎬 ${esc(d.name)} (${esc(d.id)})</button>`).join('')}</div>`
         + renderKPIs(cur.rows)
-        + `<div class="section-title">📌 基础展示：平台 / 推广目标拆分 / Pixel</div>`
+        + bestStrategyHtml
+        + `<div class="section-title">📌 基础展示：平台 / 推广目标拆分 / 操作系统(广告) / Pixel</div>`
         + renderMergedPivotTable({ title: `[${cur.name}] 1. 投放平台数据对比`, dimKeys: ['platform'], rows: cur.rows, totalTitle: '剧目总计' })
         + renderMergedPivotTable({ title: `[${cur.name}] 2. 平台 × 推广目标拆分`, dimKeys: ['platform', 'objective'], rows: cur.rows, totalTitle: '剧目总计' })
-        + renderMergedPivotTable({ title: `[${cur.name}] 3. 平台 × Pixel 名称成效透视`, dimKeys: ['platform', 'pixel'], rows: cur.rows, totalTitle: '剧目总计' })
-        + `<div class="section-title">🔬 深层展示：app直投 / w2a / 推广目标 × 账户名称</div>`
-        + renderMergedPivotTable({ title: `[${cur.name}] 4. <span class="badge-app">推广目标 (app直投)</span>：Pixel × 优化方式 × 出价`, dimKeys: ['platform', 'pixel', 'optMethod', 'bid'], rows: appRows, totalTitle: 'app直投总计', totalBadgeCls: 'badge-app' })
-        + renderMergedPivotTable({ title: `[${cur.name}] 5. <span class="badge-w2a">推广目标 (w2a)</span>：Pixel × 优化方式 × 出价`, dimKeys: ['platform', 'pixel', 'optMethod', 'bid'], rows: w2aRows, totalTitle: 'w2a总计', totalBadgeCls: 'badge-w2a' })
-        + renderMergedPivotTable({ title: `[${cur.name}] 6. 推广目标拆分 × 账户名称`, dimKeys: ['platform', 'objective', 'account'], rows: cur.rows, totalTitle: '剧目总计' })
+        + renderMergedPivotTable({ title: `[${cur.name}] 3. 操作系统(广告) × 推广目标拆分`, dimKeys: ['osAd', 'objective'], rows: cur.rows, totalTitle: '剧目总计' })
+        + renderMergedPivotTable({ title: `[${cur.name}] 4. 平台 × Pixel 名称成效透视`, dimKeys: ['platform', 'pixel'], rows: cur.rows, totalTitle: '剧目总计' })
+        + `<div class="section-title">🔬 深层展示：app直投 / w2a / 推广目标 × 账户名称 / 全维度策略合并</div>`
+        + renderMergedPivotTable({ title: `[${cur.name}] 5. <span class="badge-app">推广目标 (app直投)</span>：Pixel × 优化方式 × 出价`, dimKeys: ['platform', 'pixel', 'optMethod', 'bid'], rows: appRows, totalTitle: 'app直投总计', totalBadgeCls: 'badge-app' })
+        + renderMergedPivotTable({ title: `[${cur.name}] 6. <span class="badge-w2a">推广目标 (w2a)</span>：Pixel × 优化方式 × 出价`, dimKeys: ['platform', 'pixel', 'optMethod', 'bid'], rows: w2aRows, totalTitle: 'w2a总计', totalBadgeCls: 'badge-w2a' })
+        + renderMergedPivotTable({ title: `[${cur.name}] 7. 推广目标拆分 × 账户名称`, dimKeys: ['platform', 'objective', 'account'], rows: cur.rows, totalTitle: '剧目总计' })
+        + renderMergedPivotTable({ title: `[${cur.name}] 8. 投放平台 × Pixel名称 × 操作系统(广告) × 优化方式 × 手动出价`, dimKeys: ['platform', 'pixel', 'osAd', 'optMethod', 'bid'], rows: cur.rows, totalTitle: '剧目总计' })
         + `<div class="section-title">🎞️ 素材达标选取展示（可勾选复制）</div>`
         + d5FilterHtml
-        + renderMaterialTable({ title: `[${cur.name}] 素材清单 (${d5MatFlt.winMode==='today'?'当天':(d5MatFlt.winMode==='2days'?'近2天':'全量')})`, rows: matRowsFiltered, targetDate: latest });
+        + renderMaterialTable({
+            title: `[${cur.name}] 素材清单 (${d5MatFlt.winMode==='today'?'当天':(d5MatFlt.winMode==='2days'?'近2天':'全量')})`,
+            rows: winBaseRows,
+            targetDate: latest,
+            rowFilter: d5RowFilter
+          });
     }
 
+    // 6. 素材分析与复制（已移除投放日期范围、整块素材创建日期范围与剧集搜索）
     function renderMaterial() {
       const latest = getLatestDate(filteredData);
       const valid = filteredData.filter(r => r.material && r.material !== '-' && r.material !== '汇总');
@@ -889,51 +1208,36 @@
       }
       rows = rows.filter(r => {
         if (matPlat !== 'ALL' && r.platform !== matPlat) return false;
-        if (f.cStart || f.cEnd) {
-          if (!r.createDate) { if (!f.includeUnknownCreate) return false; }
-          else {
-            if (f.cStart && r.createDate < f.cStart) return false;
-            if (f.cEnd && r.createDate > f.cEnd) return false;
-          }
-        }
         if (f.matType && r.matPrimary !== f.matType) return false;
-        if (f.dramaKw && !`${r.name} ${r.shortId}`.toLowerCase().includes(f.dramaKw.toLowerCase())) return false;
         return true;
       });
 
-      const mMap = new Map();
-      for (const r of rows) { if (!mMap.has(r.material)) mMap.set(r.material, []); mMap.get(r.material).push(r); }
-      const finalRows = [];
-      for (const list of mMap.values()) {
-        const a = agg(list);
-        if (matScope === 'qualified' && a.d0Rate < 0.80) continue;
-        if (f.minCost !== '' && a.cost < Number(f.minCost)) continue;
-        if (f.maxCost !== '' && a.cost > Number(f.maxCost)) continue;
-        if (f.minRate !== '' && a.d0Rate * 100 < Number(f.minRate)) continue;
-        if (f.maxRate !== '' && a.d0Rate * 100 > Number(f.maxRate)) continue;
-        finalRows.push(...list);
-      }
+      const advRowFilter = x => {
+        if (matScope === 'qualified' && x.d0Rate < 0.80) return false;
+        if (f.minCost !== '' && x.cost < Number(f.minCost)) return false;
+        if (f.maxCost !== '' && x.cost > Number(f.maxCost)) return false;
+        if (f.minRate !== '' && x.d0Rate * 100 < Number(f.minRate)) return false;
+        if (f.maxRate !== '' && x.d0Rate * 100 > Number(f.maxRate)) return false;
+        return true;
+      };
 
       const advPanel = `<div class="card">
         <div class="card-head">
-          <div><div class="card-title">剧集 / 素材数据筛选</div><div class="card-sub">可同时筛选投放日期、素材创建日期、剧集、素材类型、消耗与达标率</div></div>
+          <div><div class="card-title">剧集 / 素材数据筛选</div><div class="card-sub">可同时筛选素材类型、消耗与达标率${f.dStart || f.dEnd ? `（当前时间窗口：${f.dStart || '-'} 至 ${f.dEnd || '-'}）` : ''}</div></div>
           <div class="sub-pills" style="margin:0;">
-            <button class="q-btn" onclick="setAdvDateDays(0)">今天</button>
-            <button class="q-btn" onclick="setAdvDateDays(1)">昨天</button>
-            <button class="q-btn" onclick="setAdvDateDays(3)">近3天</button>
-            <button class="q-btn" onclick="setAdvDateDays(7)">近7天</button>
+            <button class="q-btn ${advMatFlt.quickDays===0?'active':''}" onclick="setAdvDateDays(0)">今天</button>
+            <button class="q-btn ${advMatFlt.quickDays===1?'active':''}" onclick="setAdvDateDays(1)">昨天</button>
+            <button class="q-btn ${advMatFlt.quickDays===3?'active':''}" onclick="setAdvDateDays(3)">近3天</button>
+            <button class="q-btn ${advMatFlt.quickDays===7?'active':''}" onclick="setAdvDateDays(7)">近7天</button>
           </div>
         </div>
         <div class="adv-filter-grid">
-          <div class="af-item"><label>投放日期范围</label><div class="af-range"><input class="af-input" type="date" value="${f.dStart}" onchange="advMatFlt.dStart=this.value" /><span>至</span><input class="af-input" type="date" value="${f.dEnd}" onchange="advMatFlt.dEnd=this.value" /></div></div>
-          <div class="af-item"><label>素材创建日期范围</label><div class="af-range"><input class="af-input" type="date" value="${f.cStart}" onchange="advMatFlt.cStart=this.value" /><span>至</span><input class="af-input" type="date" value="${f.cEnd}" onchange="advMatFlt.cEnd=this.value" /></div><label style="font-weight:400;font-size:11px;"><input type="checkbox" ${f.includeUnknownCreate?'checked':''} onchange="advMatFlt.includeUnknownCreate=this.checked" /> 额外包含创建日期未知的素材</label></div>
-          <div class="af-item"><label>剧集搜索</label><input class="af-input" placeholder="输入剧名或短ID..." value="${esc(f.dramaKw)}" onchange="advMatFlt.dramaKw=this.value" /></div>
           <div class="af-item"><label>素材类型（一级归属）</label><select class="af-select" onchange="advMatFlt.matType=this.value"><option value="">全部类型</option>${['素材复刻','AI迭代','素材迭代','素材裂变','素材修改','原素材'].map(t => `<option value="${t}" ${f.matType===t?'selected':''}>${t}</option>`).join('')}</select></div>
-          <div class="af-item"><label>消耗范围 ($)</label><div class="af-range"><input class="af-input" type="number" placeholder="最低" value="${f.minCost}" onchange="advMatFlt.minCost=this.value" /><span>至</span><input class="af-input" type="number" placeholder="最高" value="${f.maxCost}" onchange="advMatFlt.maxCost=this.value" /></div></div>
-          <div class="af-item"><label>D0 达标率范围 (%)</label><div class="af-range"><input class="af-input" type="number" placeholder="最低 %" value="${f.minRate}" onchange="advMatFlt.minRate=this.value" /><span>至</span><input class="af-input" type="number" placeholder="最高 %" value="${f.maxRate}" onchange="advMatFlt.maxRate=this.value" /></div></div>
+          <div class="af-item"><label>消耗范围 ($)</label><div class="af-range"><input class="af-input" type="number" placeholder="最低" value="${f.minCost}" oninput="advMatFlt.minCost=this.value" /><span>至</span><input class="af-input" type="number" placeholder="最高" value="${f.maxCost}" oninput="advMatFlt.maxCost=this.value" /></div></div>
+          <div class="af-item"><label>D0 达标率范围 (%)</label><div class="af-range"><input class="af-input" type="number" placeholder="最低 %" value="${f.minRate}" oninput="advMatFlt.minRate=this.value" /><span>至</span><input class="af-input" type="number" placeholder="最高 %" value="${f.maxRate}" oninput="advMatFlt.maxRate=this.value" /></div></div>
           <div class="af-item" style="justify-content:flex-end;flex-direction:row;align-items:flex-end;gap:6px;">
             <button class="btn-accent" onclick="renderView()">确认筛选</button>
-            <button class="btn-outline" onclick="advMatFlt={dStart:'',dEnd:'',cStart:'',cEnd:'',includeUnknownCreate:true,dramaKw:'',matType:'',minCost:'',maxCost:'',minRate:'',maxRate:''};renderView();">重置条件</button>
+            <button class="btn-outline" onclick="advMatFlt={dStart:'',dEnd:'',cStart:'',cEnd:'',includeUnknownCreate:true,dramaKw:'',matType:'',minCost:'',maxCost:'',minRate:'',maxRate:'',quickDays:null};renderView();">重置条件</button>
           </div>
         </div>
       </div>`;
@@ -953,9 +1257,9 @@
           <button class="q-btn good ${matScope==='qualified'?'active':''}" onclick="matScope='qualified';renderView();">达标数据 (D0达标率 ≥ 80%)</button>
         </div>`
         + advPanel
-        + renderMaterialTable({ title: `表格 1：全平台素材分析 (${matScope === 'qualified' ? 'DO达标率≥80%' : '所有数据'})`, rows: finalRows, targetDate: latest })
-        + renderMaterialTable({ title: `表格 2 (FB)：Facebook / Meta 专属素材`, rows: finalRows.filter(r => r.platform === 'FB'), targetDate: latest })
-        + renderMaterialTable({ title: `表格 3 (TT)：TikTok 专属素材`, rows: finalRows.filter(r => r.platform === 'TT'), targetDate: latest });
+        + renderMaterialTable({ title: `表格 1：全平台素材分析 (${matScope === 'qualified' ? 'D0达标率≥80%' : '所有数据'})`, rows, targetDate: latest, rowFilter: advRowFilter })
+        + renderMaterialTable({ title: `表格 2 (FB)：Facebook / Meta 专属素材`, rows: rows.filter(r => r.platform === 'FB'), targetDate: latest, rowFilter: advRowFilter })
+        + renderMaterialTable({ title: `表格 3 (TT)：TikTok 专属素材`, rows: rows.filter(r => r.platform === 'TT'), targetDate: latest, rowFilter: advRowFilter });
     }
 
     function setAdvDateDays(days) {
@@ -966,9 +1270,11 @@
       else if (days > 1) d.setDate(d.getDate() - (days - 1));
       advMatFlt.dStart = d.toISOString().slice(0, 10);
       advMatFlt.dEnd = days === 1 ? advMatFlt.dStart : latest;
+      advMatFlt.quickDays = days;
       renderView();
     }
 
+    // 7. 素材类型成效分析
     function renderMatType() {
       const latest = getLatestDate(rawData);
       if (!mtFlt.dStart && latest) mtFlt.dStart = latest;
@@ -1170,7 +1476,7 @@
       const s = document.getElementById('fltStart').value;
       const e = document.getElementById('fltEnd').value;
 
-      // 仅做基础维度筛选，绝不删除任何达标率明细行；qState.rate 仅在表格展示层生效
+      // 仅做基础维度筛选，绝不按达标率删除底层明细行；qState.rate 仅在表格展示层生效
       filteredData = rawData.filter(r => {
         if (l && r.lang !== l) return false;
         if (p && r.platform !== p) return false;
@@ -1215,8 +1521,8 @@
               lang, copyright: String(g('copyright') || '未知').trim(),
               comicType: String(g('comicType') || '常规').trim(),
               optimizer: String(g('optimizer') || '未分配').trim(),
-              osAd: String(g('osAd') || 'Mix').trim(),
-              osUser: String(g('osUser') || 'Mix').trim(),
+              osAd: normOs(g('osAd')),
+              osUser: normOs(g('osUser')),
               optMethod: String(g('optMethod') || 'AEO').trim(),
               objective: String(g('objective') || 'w2a').trim().toLowerCase(),
               pixel: String(g('pixel') || '-').trim(),
@@ -1227,6 +1533,7 @@
               newRegRate: cleanRate(g('newRegRate')), newPayRegRate: cleanRate(g('newPayRegRate')),
               impressions: cleanNum(g('impressions')), clicks: cleanNum(g('clicks'))
             };
+          // 自动剔除系统第 0 行「总计」汇总行（日期/平台为 '-'），防止消耗翻倍
           }).filter(r => r.cost > 0 && r.date && r.date !== '-' && r.platform && r.platform !== '-');
 
           computeFirstSpendDates(rawData);
@@ -1236,12 +1543,30 @@
           populateFilters();
           applyAllFilters();
           showToast(`成功解析 ${rawData.length} 条数据`);
-        } catch (err) { showToast('解析失败，请确认文件格式'); }
+        } catch (err) {
+          console.error(err);
+          showToast('解析失败，请确认文件格式');
+        }
       };
       reader.readAsArrayBuffer(file);
     }
 
-    function copyRaw(text, msg) { navigator.clipboard.writeText(text).then(() => showToast(msg || '已复制')); }
+    // 兼容本地浏览器与 iFrame 预览环境的剪贴板复制
+    function copyRaw(text, msg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(msg || '已复制');
+      } catch (e) {
+        showToast('复制失败，请手动复制');
+      }
+      document.body.removeChild(ta);
+    }
     function copyTable(id) {
       const tbl = document.getElementById(id); if (!tbl) return;
       let txt = '';
@@ -1250,38 +1575,42 @@
     }
     function showToast(m) { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2200); }
 
+    // 逼真的多天/多平台/多OS(ios/mix/安卓)/多Pixel/多素材仿真测试数据
     function mockData() {
-      const dates = ['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28'];
+      const dates = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29'];
       const dramas = [
+        { shortId: '209470', name: '吸血鬼學校：三個哥哥遲來的後悔', cnName: '吸血鬼学校：三个哥哥迟来的后悔', lang: '繁体中文', copyright: '自制', comicType: '真人剧' },
         { shortId: '209459', name: '억만장자와 전과자 베이비시터', cnName: '亿万富翁与前科保姆', lang: '韩语', copyright: '自制', comicType: '动态漫' },
-        { shortId: '204102', name: '계약 결혼의 끝', cnName: '契约婚姻的尽头', lang: '韩语', copyright: '采购', comicType: '真人剧' },
-        { shortId: '108801', name: '總裁的契約新娘', cnName: '总裁的契约新娘', lang: '繁体中文', copyright: '自制', comicType: '真人剧' }
+        { shortId: '211638', name: '不羈英雄：白日醉漢，暗夜救星', cnName: '不羁英雄：白日醉汉，暗夜救星', lang: '繁体中文', copyright: '采购', comicType: '真人剧' }
       ];
-      const mats = ['AI三创-V1.mp4', 'aiunlock-Hook.mp4', '复刻-爆款A.mp4', 'WJ-剪辑01.mp4', '裂变-V2.mp4', 'AI口播-03.mp4', '原片定帧.mp4', 'AI穿衣-02.mp4'];
-      const opts = ['Mia', 'Nora', 'Zoe'], plats = ['FB', 'TT'], objs = ['app', 'w2a'], methods = ['AEO', 'VO'], osList = ['iOS', '安卓'], bids = ['0.8000', '10.0000', '20.0000'];
-      const rows = []; let s = 91;
+      const mats = [
+        'AI三创-V1.mp4', 'aiunlock-迭代.mp4', '复刻-爆款A.mp4', 'AIWJ-1.mp4',
+        '裂变-V2.mp4', 'AI口播-03.mp4', '原片定帧.mp4', 'AI穿衣-02.mp4'
+      ];
+      const opts = ['Mia', 'Nora', 'Zoe'], plats = ['FB', 'TT'], objs = ['app', 'w2a'], methods = ['AEO', 'VO'], osList = ['ios', 'mix', '安卓'], bids = ['0.0000', '20.0000', '50.0000'];
+      const rows = []; let s = 137;
       const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
       for (const date of dates) {
         for (const d of dramas) {
-          for (let i = 0; i < 6; i++) {
-            const platform = plats[Math.floor(rand() * 2)];
-            const objective = objs[Math.floor(rand() * 2)];
-            const os = osList[Math.floor(rand() * 2)];
+          for (let i = 0; i < 18; i++) {
+            const platform = plats[i % 2];
+            const objective = objs[Math.floor(i / 2) % 2];
+            const os = normOs(osList[Math.floor(i / 3) % 3]);
             const prefix = d.lang === '韩语' ? 'KO' : 'ZH';
-            const matName = `${prefix}-${d.shortId}-${mats[(i + (date === '2026-12-28' ? 2 : 0)) % mats.length]}`;
+            const matName = `${prefix}-${d.shortId}-${mats[(i + (date === '2026-12-29' ? 1 : 0)) % mats.length]}`;
             const cls = classifyMaterial(matName, d.lang);
-            const cost = 700 + rand() * 4200;
-            const targetRev = cost * (0.28 + rand() * 0.08);
-            const d0Rev = targetRev * (0.62 + rand() * 0.56);
-            const installs = Math.round(cost / (1.9 + rand() * 2.2));
-            const payers = Math.max(1, Math.round(installs * (0.07 + rand() * 0.06)));
+            const cost = i % 5 === 0 ? (18 + rand() * 28) : (120 + rand() * 1400);
+            const targetRev = cost * (0.28 + rand() * 0.06);
+            const d0Rev = targetRev * (0.65 + rand() * 1.45);
+            const installs = Math.max(2, Math.round(cost / (2.0 + rand() * 2.1)));
+            const payers = i % 5 === 0 ? (i % 4) : Math.max(1, Math.round(installs * (0.06 + rand() * 0.09)));
             rows.push({
-              date, createDate: date, platform, account: `RS-${platform}-${rand() > 0.4 ? '-8' : '+8'}-${10 + i}`,
+              date, createDate: date, platform, account: `RS-${platform}-${rand() > 0.4 ? '-8' : '+8'}-${10 + (i % 4)}`,
               shortId: d.shortId, name: d.name, cnName: d.cnName, lang: d.lang,
-              copyright: d.copyright, comicType: d.comicType, optimizer: opts[Math.floor(rand() * 3)],
-              osAd: os, osUser: os, optMethod: methods[Math.floor(rand() * 2)], objective,
-              pixel: objective === 'app' ? '-' : `rs_${platform.toLowerCase()}_w2a_0${1 + Math.floor(rand() * 3)}`,
-              bid: bids[Math.floor(rand() * 3)],
+              copyright: d.copyright, comicType: d.comicType, optimizer: opts[i % 3],
+              osAd: os, osUser: os, optMethod: methods[i % 2], objective,
+              pixel: objective === 'app' ? '-' : `reelshort_${platform.toLowerCase()}_w2a_0${1 + (i % 3)}`,
+              bid: bids[i % 3],
               material: matName, matPrimary: cls.primary, matSecondary: cls.secondary,
               cost, targetRev, d0Rev, installs, payers,
               newRegRate: 0.50 + rand() * 0.30, newPayRegRate: 0.42 + rand() * 0.35,
